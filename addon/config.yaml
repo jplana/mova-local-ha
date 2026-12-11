@@ -60,6 +60,7 @@ options:
   entity_id_check: true
   ha_url: ""
   ha_token: ""
+  ingress_peers: ""
   synthetic_iframe: false
   select_saved_map_before_room_clean: false
   map_layout: ""
@@ -113,6 +114,7 @@ schema:
   entity_id_check: "bool"
   ha_url: "str?"
   ha_token: "password?"
+  ingress_peers: "str?"
   synthetic_iframe: "bool"
   select_saved_map_before_room_clean: "bool"
   map_layout: "str?"

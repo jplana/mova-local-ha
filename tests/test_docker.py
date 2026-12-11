@@ -255,3 +255,22 @@ def test_start_applies_ha_url_only_without_supervisor(tmp_path, fakes, monkeypat
         _real_start(monkeypatch, tmp_path, token, True, check, ha_url=url, ha_token=HA_TOKEN)
     assert (say.HA == url) is used and (say._direct_token == HA_TOKEN) is used
     assert HA_TOKEN not in caplog.text
+
+
+def test_ingress_peers_join_without_supervisor(tmp_path, fakes, monkeypatch, peer_sets):  # noqa: F811
+    async def check(app):
+        pass
+    _real_start(monkeypatch, tmp_path, None, False, check, ingress_peers="127.0.0.2")
+    assert web.INGRESS_PEERS == {"127.0.0.2"}
+    assert "127.0.0.2" in web.EXTRAS_PEERS and "127.0.0.1" not in web.INGRESS_PEERS
+    assert web.peer_allowed("127.0.0.2", "ingress") and not web.peer_allowed("127.0.0.1", "ingress")
+    assert web.STANDALONE is False
+
+
+def test_ingress_peers_ignored_under_supervisor(tmp_path, fakes, monkeypatch, peer_sets, caplog):  # noqa: F811
+    async def check(app):
+        pass
+    with caplog.at_level("INFO"):
+        _real_start(monkeypatch, tmp_path, TOKEN, False, check, ingress_peers="127.0.0.2")
+    assert web.INGRESS_PEERS == {"172.30.32.2"}
+    assert "ingress_peers ignored" in caplog.text

@@ -5,3 +5,4 @@ __pycache__/
 /data/
 /docker/data/
 /docker/ssl/
+result*

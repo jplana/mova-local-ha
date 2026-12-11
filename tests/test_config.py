@@ -220,3 +220,24 @@ def test_extra_entries_empty_text():
 @pytest.mark.parametrize("name", ["MOVA V50 Ultra", "V50 Ultra Complete down", "  Up-stairs #2 ", "ÄÖ robot", ""])
 def test_config_slug_is_discovery_slug(name):
     assert _slug(name) == slug(name)
+
+
+# ---- ingress_peers (fork: a reverse proxy's address may use the setup page without a Supervisor)
+
+def test_ingress_peers_parses_a_list(tmp_path):
+    from mova_local.config import ingress_peers
+    cfg = load(write(tmp_path, {**REQUIRED, "ingress_peers": "127.0.0.2, 10.0.0.5"}))
+    assert ingress_peers(cfg) == {"127.0.0.2", "10.0.0.5"}
+    assert ingress_peers(load(write(tmp_path, REQUIRED))) == set()
+
+
+@pytest.mark.parametrize("value", ["127.0.0.1", "::1", "127.0.0.2,::1"])
+def test_ingress_peers_refuses_loopback(tmp_path, value):
+    with pytest.raises(ConfigError, match="ingress_peers"):
+        load(write(tmp_path, {**REQUIRED, "ingress_peers": value}))
+
+
+def test_ingress_peers_refuses_non_ip(tmp_path):
+    with pytest.raises(ConfigError, match="ingress_peers") as e:
+        load(write(tmp_path, {**REQUIRED, "ingress_peers": "localhost"}))
+    assert "localhost" not in str(e.value)
