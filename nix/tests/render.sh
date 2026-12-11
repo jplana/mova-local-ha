@@ -31,4 +31,9 @@ if CREDENTIALS_DIRECTORY=$t/creds "$render" "$t/settings.json" "$t/out3.json" mq
   fail "empty credential accepted"
 fi
 [ ! -e "$t/out3.json" ] || fail "output written despite an empty credential"
+printf '\n' > "$t/creds/ha_token"
+if CREDENTIALS_DIRECTORY=$t/creds "$render" "$t/settings.json" "$t/out4.json" mqtt_password ha_token 2>/dev/null; then
+  fail "newline-only credential accepted"
+fi
+[ ! -e "$t/out4.json" ] || fail "output written despite a newline-only credential"
 echo "render: ok"

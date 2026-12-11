@@ -1,6 +1,6 @@
 # render-options <settings.json> <out> [credential name...]
 # options.json = settings + each named systemd credential ($CREDENTIALS_DIRECTORY/<name>) as a string,
-# minus one trailing newline. A missing or empty credential fails before anything is written.
+# minus one trailing newline. A missing, empty or newline-only credential fails before anything is written.
 { writeShellApplication, jq, coreutils }:
 
 writeShellApplication {
@@ -12,7 +12,8 @@ writeShellApplication {
     args=()
     for name in "$@"; do
       file="''${CREDENTIALS_DIRECTORY:?no credentials directory}/$name"
-      if [ ! -s "$file" ]; then
+      # empty, or only a newline (agenix files made with `echo ""`): refuse, never an empty password
+      if [ ! -s "$file" ] || [ -z "$(cat "$file")" ]; then
         echo "render-options: credential $name is missing or empty" >&2
         exit 1
       fi
