@@ -554,8 +554,6 @@ def test_restart_route_asks_the_supervisor(tls_files, tmp_path, monkeypatch, ing
         try:
             port = app.web.sockets[0].getsockname()[1]
             hdr = {"Content-Type": "application/json"}
-            status, _, body = await http_request(port, "POST", "/api/setup/restart", b"{}", hdr, tls=False)
-            assert status == 503 and json.loads(body)["ok"] is False and not seen  # no token
             monkeypatch.setenv("SUPERVISOR_TOKEN", "tok-placeholder")
             assert (await http_request(port, "POST", "/api/setup/restart", b'{"x":1}', hdr, tls=False))[0] == 400
             status, _, body = await http_request(port, "POST", "/api/setup/restart", b"{}", hdr, tls=False)
@@ -566,6 +564,34 @@ def test_restart_route_asks_the_supervisor(tls_files, tmp_path, monkeypatch, ing
                 await asyncio.sleep(0.01)
             assert seen[0].startswith("POST /addons/self/restart HTTP/1.1")
             assert "Authorization: Bearer tok-placeholder" in seen[0]
+        finally:
+            await entry.stop(app)
+            server.close()
+    run(go())
+
+
+def test_restart_route_without_supervisor_stops_the_process(tls_files, tmp_path, monkeypatch, ingress_is_loopback):
+    """fork: no Supervisor token, so the process stops itself (SIGTERM, main's clean stop) and the service manager
+    (systemd Restart=always) starts it again."""
+    seen, kills = [], []
+
+    async def go():
+        server = await fake_supervisor(seen)
+        monkeypatch.setattr(entry, "SUPERVISOR", f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}")
+        monkeypatch.setattr(entry, "RESTART_DELAY", 0.0)
+        monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+        monkeypatch.setattr(entry.os, "kill", lambda pid, sig: kills.append((pid, sig)))
+        app = await entry.start(wcfg(tls_files), tmp_path, "127.0.0.1")
+        try:
+            port = app.web.sockets[0].getsockname()[1]
+            hdr = {"Content-Type": "application/json"}
+            status, _, body = await http_request(port, "POST", "/api/setup/restart", b"{}", hdr, tls=False)
+            assert status == 200 and json.loads(body) == {"ok": True, "restarting": True}
+            for _ in range(200):
+                if kills:
+                    break
+                await asyncio.sleep(0.01)
+            assert kills == [(os.getpid(), signal.SIGTERM)] and not seen
         finally:
             await entry.stop(app)
             server.close()

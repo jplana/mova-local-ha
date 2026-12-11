@@ -16,7 +16,8 @@ Setup routes (peer class "ingress", provider SetupRoutes):
                                 every PREFLIGHT_PERIOD s. Port results of the listeners this process holds come from
                                 the check made before they bound (a re-check would read "in_use").
     POST /api/setup/restart     {} -> 200 {"ok": true, "restarting": true}; the Supervisor restarts this add-on a moment
-                                after the answer went out. 503 without SUPERVISOR_TOKEN.
+                                after the answer went out. Without SUPERVISOR_TOKEN (fork) the process sends itself SIGTERM
+                                instead, and the service manager (systemd Restart=always) starts it again.
     POST /api/map/request       {} -> 6/1 through ctx.call, docked too (the built-in request_map skips docked); the
                                 reply's I-frame (extras._iframe) becomes forward.live and ctx.map. 502 without one.
 """
@@ -405,11 +406,13 @@ class SetupRoutes:
         if body:
             return 400, {"ok": False, "error": "send {}"}, {}
         token = _token()
-        if token is None:
-            return 503, {"ok": False, "error": "no Supervisor token: restart the add-on from its page"}, {}
 
         async def later():
             await asyncio.sleep(RESTART_DELAY)
+            if token is None:  # fork: no Supervisor; main() stops cleanly and the service manager starts it again
+                log.info("restart requested from the setup page: stopping; the service manager starts it again")
+                os.kill(os.getpid(), signal.SIGTERM)
+                return
             try:
                 status, _ = await asyncio.wait_for(say.fetch(
                     "POST", SUPERVISOR + "/addons/self/restart", b"", {"Authorization": f"Bearer {token}"}),
