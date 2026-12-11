@@ -25,7 +25,7 @@ Point these names at your Home Assistant host's IP address (`<HA_IP>`) in your l
 - `<REGION>.iot.mova-tech.com` (integration API, port 13267; only with `integration_api` on)
 - for real-time video: the names in VIDEO.md §5.3 (the SDK's MQTT name holds your `tx_product_key` in lower case, three STUN names, one gateway name)
 
-Then make the robot use that DNS server (a router or DHCP setting). With `dns: on` the add-on answers these names itself on `<HA_IP>` port 53 (UDP) and refuses every other name; send only the robot, or only these names, to it. It is not a resolver for the house.
+Then make the robot use that DNS server (a router or DHCP setting). With `dns: on` the add-on answers these names itself on `<HA_IP>` port 53 (UDP) and refuses every other name; send only the robot, or only these names, to it. It is not a resolver for the house. The setup page's DNS checks then ask this built-in DNS; with `dns` off they ask the default gateway.
 
 Do not rewrite `*.dreame.tech`. Other Dreame devices in the house may still need the real Dreame cloud. To go back to the vendor cloud (firmware update, re-pairing), turn the overrides off and power-cycle the robot.
 

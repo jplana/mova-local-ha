@@ -794,3 +794,26 @@ def test_one_robot_has_no_extras(tls_files, tmp_path):
         finally:
             await entry.stop(app)
     run(go())
+
+
+def test_dns_checks_ask_the_builtin_dns_when_it_is_on():
+    assert entry.dns_resolver(wcfg(dns="on")) == ADV  # the server the robot is sent to
+    assert entry.dns_resolver(wcfg(dns="off")) is None  # the default gateway, as before
+    assert entry.dns_resolver(wcfg()) is None
+
+
+def test_preflight_context_carries_the_dns_resolver(tls_files, tmp_path, monkeypatch):
+    async def go():
+        app = await entry.start(wcfg(tls_files, broker_port=0, web_port=0), tmp_path, "127.0.0.1")
+        try:
+            async def no_checks(ctx):
+                return []
+            monkeypatch.setattr(preflight, "run_all", no_checks)
+            ctx, _ = await entry.run_preflight(app)
+            assert ctx.resolver is None
+            app.cfg = dataclasses.replace(app.cfg, dns="on")
+            ctx, _ = await entry.run_preflight(app)
+            assert ctx.resolver == ADV
+        finally:
+            await entry.stop(app)
+    run(go(), 60)

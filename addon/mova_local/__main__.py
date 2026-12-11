@@ -93,6 +93,12 @@ def dns_overrides(cfg):
     return {f"{cfg.region}.{cfg.api_domain}": cfg.integration_host}
 
 
+def dns_resolver(cfg):
+    """The DNS server the checks ask: with `dns` on, the built-in one on advertise_host, which is the server the
+    robot is sent to (the router may answer the real addresses for everyone else); otherwise the default gateway."""
+    return cfg.advertise_host if cfg.dns == "on" else None
+
+
 def port_list(cfg, setup_mode):
     """(port, proto, bind host) of the listeners this start will open (D5 ports check); port 0 = any, left out."""
     adv = cfg.advertise_host
@@ -349,7 +355,7 @@ async def run_preflight(app):
     ctx = preflight.Context(
         advertise_host=cfg.advertise_host, broker_port=cfg.broker_port, vendor_port=cfg.vendor_broker_port,
         entity_id_check=cfg.entity_id_check, ports=[p for p in app.ports if (p[0], p[1]) not in app.held],
-        bind_host=cfg.bind_host, dns_names=dns_names(cfg), dns_overrides=dns_overrides(cfg), cert_file=cfg.tls_cert_file,
+        bind_host=cfg.bind_host, resolver=dns_resolver(cfg), dns_names=dns_names(cfg), dns_overrides=dns_overrides(cfg), cert_file=cfg.tls_cert_file,
         key_file=cfg.tls_key_file,
         broker_stats=None if app.setup_mode else BrokerStats(app), mqtt_probe=mqtt_probe(cfg),
         entity_owner=entity_owners(app), hub=HubCheck(app) if app.hub is not None else None)
