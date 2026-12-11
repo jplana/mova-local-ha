@@ -559,6 +559,13 @@ async def start(cfg, root, host=None):
         log.warning("no Supervisor token: 172.30.32.x not trusted; %s (docs/DOCKER.md)",
                     "the page accepts loopback with a loopback Host only" if standalone
                     else "setup page routes refused (MOVA_LOCAL_STANDALONE not set)")
+    if peers := config.ingress_peers(cfg):
+        if _token() is not None:
+            log.warning("ingress_peers ignored: the Supervisor's ingress is used")
+        elif host is None:
+            web.INGRESS_PEERS.update(peers)
+            web.EXTRAS_PEERS.update(peers)
+            log.info("setup page open to %s (ingress_peers, no Supervisor)", ", ".join(sorted(peers)))
     if cfg.ha_url or cfg.ha_token:
         if _token() is not None:
             log.warning("ha_url and ha_token ignored: the Supervisor's Home Assistant API is used")

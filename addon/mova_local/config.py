@@ -67,6 +67,9 @@ class Config:
     entity_id_check: bool = _opt("bool", True)
     ha_url: str = _opt("str?", "")  # without the Supervisor only (DOCKER.md, #11): Home Assistant on loopback
     ha_token: str = _opt("str?", "", secret=True)  # a long-lived access token, used only with ha_url
+    # fork: a reverse proxy's source address(es), comma-separated, that may use the setup page without a Supervisor;
+    # never loopback (HA core and every other local process arrive from there)
+    ingress_peers: str = _opt("str?", "")
     # behaviour switches
     synthetic_iframe: bool = _opt("bool", False)  # off until the pixel transcode is checked on a real robot
     select_saved_map_before_room_clean: bool = _opt("bool", False)
@@ -216,6 +219,19 @@ def _ipv4(value, unspecified):
     return unspecified or not ip.is_unspecified
 
 
+def _ingress_peers(text):
+    """The addresses in a comma-separated ingress_peers value; ValueError on a bad one or on exact loopback."""
+    peers = {str(ipaddress.ip_address(p.strip())) for p in text.split(",") if p.strip()}
+    if peers & {"127.0.0.1", "::1"}:
+        raise ValueError("loopback")
+    return peers
+
+
+def ingress_peers(cfg):
+    """fork: the ingress_peers option as a set of addresses (empty when unset)."""
+    return _ingress_peers(cfg.ingress_peers) if cfg.ingress_peers else set()
+
+
 def load(path="/data/options.json") -> Config:
     with open(path) as f:
         raw = json.load(f)
@@ -257,6 +273,11 @@ def load(path="/data/options.json") -> Config:
         errors.append("robot_firmware: must be empty or a version like 4.3.9_4676")
     if values.get("album_iv") and not re.fullmatch(r"[0-9a-fA-F]{32}", values["album_iv"]):
         errors.append("album_iv: must be empty or 32 hex characters")  # never echo the value (R6)
+    if values.get("ingress_peers"):
+        try:
+            _ingress_peers(values["ingress_peers"])
+        except ValueError:
+            errors.append("ingress_peers: must be IP addresses, never 127.0.0.1 or ::1")  # never echo the value
     if values.get("extra_robots"):
         try:
             errors += _extras_apart(values, extra_entries(values["extra_robots"]))
